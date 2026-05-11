@@ -278,6 +278,193 @@ function suggestCommitMessage(projectRoot) {
   return 'feat: add new feature';
 }
 
+/**
+ * 执行 gh 命令（GitHub CLI）
+ */
+function ghExec(command, cwd = process.cwd()) {
+  try {
+    return execSync(`gh ${command}`, {
+      cwd,
+      encoding: 'utf-8',
+      stdio: ['pipe', 'pipe', 'pipe']
+    }).trim();
+  } catch (error) {
+    return { error: error.message };
+  }
+}
+
+/**
+ * 创建 GitHub Issue
+ * @param {string} projectRoot - 项目根目录
+ * @param {object} options - 选项
+ * @param {string} options.type - Issue 类型 (feat/fix/refactor/discuss)
+ * @param {string} options.title - Issue 标题
+ * @param {string} options.body - Issue 内容
+ * @param {string[]} options.labels - 标签
+ */
+async function createIssue(projectRoot, options) {
+  const { type = 'feat', title, body = '', labels = [] } = options;
+
+  if (!title) {
+    return { error: '需要 Issue 标题' };
+  }
+
+  // 格式化标题
+  const issueTitle = `${type}: ${title}`;
+
+  // 生成 Issue 内容
+  const issueBody = generateIssueBody(type, body);
+
+  console.log(`📋 准备创建 Issue: "${issueTitle}"`);
+  console.log('\n内容预览:');
+  console.log('─'.repeat(40));
+  console.log(issueBody);
+  console.log('─'.repeat(40));
+
+  // 构建 gh 命令
+  let command = `issue create --title "${issueTitle}" --body "${issueBody.replace(/"/g, '\\"')}"`;
+
+  if (labels.length > 0) {
+    command += ` --label "${labels.join(',')}"`;
+  }
+
+  return {
+    success: false,
+    message: '需要用户确认才能创建 Issue',
+    pending: true,
+    command: `gh ${command}`,
+    title: issueTitle,
+    body: issueBody
+  };
+}
+
+/**
+ * 执行创建 Issue（用户确认后）
+ */
+async function doCreateIssue(projectRoot, options) {
+  const { type = 'feat', title, body = '', labels = [] } = options;
+
+  const issueTitle = `${type}: ${title}`;
+  const issueBody = generateIssueBody(type, body);
+
+  let command = `issue create --title "${issueTitle}" --body "${issueBody.replace(/"/g, '\\"')}"`;
+
+  if (labels.length > 0) {
+    command += ` --label "${labels.join(',')}"`;
+  }
+
+  console.log(`📋 创建 Issue: "${issueTitle}"`);
+  const result = ghExec(command, projectRoot);
+
+  console.log('✓ Issue 创建完成');
+  console.log(result);
+
+  return {
+    success: true,
+    url: result,
+    title: issueTitle
+  };
+}
+
+/**
+ * 生成 Issue 内容
+ */
+function generateIssueBody(type, customBody) {
+  if (customBody) {
+    return customBody;
+  }
+
+  const templates = {
+    feat: `## 背景
+【为什么要添加这个功能】
+
+## 功能描述
+【具体功能内容】
+
+## 实现方案
+【计划如何实现】
+
+## 影响范围
+【受影响的模块】`,
+
+    fix: `## 问题描述
+【Bug 的具体表现】
+
+## 复现步骤
+1. 步骤1
+2. 步骤2
+3. 步骤3
+
+## 预期结果
+【正确的行为应该是什么】
+
+## 实际结果
+【当前错误的行为】
+
+## 修复方案
+【计划如何修复】`,
+
+    refactor: `## 重构原因
+【为什么要重构】
+
+## 重构内容
+【具体重构哪些部分】
+
+## 影响范围
+【受影响的模块和功能】
+
+## 风险评估
+【可能的风险和应对方案】`,
+
+    discuss: `## 讨论主题
+【具体讨论的内容】
+
+## 当前情况
+【目前的状态】
+
+## 可选方案
+1. 方案一
+2. 方案二
+
+## 需要讨论的问题
+【具体需要讨论的点】`
+  };
+
+  return templates[type] || templates.feat;
+}
+
+/**
+ * 列出 Issues
+ */
+async function listIssues(projectRoot, options = {}) {
+  const { state = 'open', limit = 10 } = options;
+
+  const result = ghExec(`issue list --state ${state} --limit ${limit}`, projectRoot);
+
+  console.log(`📋 Issues (${state}):`);
+  console.log(result);
+
+  return {
+    success: true,
+    result
+  };
+}
+
+/**
+ * 查看 Issue 详情
+ */
+async function viewIssue(projectRoot, issueNumber) {
+  const result = ghExec(`issue view ${issueNumber}`, projectRoot);
+
+  console.log(`📋 Issue #${issueNumber}:`);
+  console.log(result);
+
+  return {
+    success: true,
+    result
+  };
+}
+
 // 导出命令
 module.exports = {
   status,
@@ -289,5 +476,11 @@ module.exports = {
   addRemote,
   getRemotes,
   suggestCommitMessage,
-  gitExec
+  gitExec,
+  // Issue 相关
+  createIssue,
+  doCreateIssue,
+  listIssues,
+  viewIssue,
+  generateIssueBody
 };
