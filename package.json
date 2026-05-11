@@ -1,0 +1,9 @@
+{
+  "name": "skills-git",
+  "version": "1.0.0",
+  "description": "Git 操作助手 - 辅助 AI 进行 git 操作",
+  "main": "src/index.js",
+  "keywords": ["git", "commit", "branch", "push"],
+  "author": "AI Assistant",
+  "license": "MIT"
+}
